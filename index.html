@@ -1695,7 +1695,10 @@ if (window.AndroidApp) {
   window.print = () => AndroidApp.print();
   downloadCurrentPDF = async () => { try { showToast('Generando PDF...'); const pdf = await armarPDF(); AndroidApp.saveFile(currentPdfFilename, 'application/pdf', await b64(pdf.output('blob'))); } catch (e) { showToast('No se pudo guardar el PDF.'); } };
   exportBackupJSON = async () => AndroidApp.saveFile('Respaldo_MiAulaNEM_' + Date.now() + '.json', 'application/json', await b64(new Blob([JSON.stringify(state, null, 2)])));
-  linkDocumentsFolder = () => showToast('Los archivos se guardan en Descargas / Documentos Mi Aula');
+  const estadoCarpeta = ok => { document.getElementById('folderStatusText').textContent = ok ? 'Carpeta lista: Descargas / Documentos Mi Aula' : 'No se pudo crear la carpeta'; };
+  linkDocumentsFolder = () => { const ok = AndroidApp.createFolder(); estadoCarpeta(ok); showToast(ok ? 'Carpeta lista en Descargas / Documentos Mi Aula' : 'No se pudo crear la carpeta'); };
+  updateFolderUI = () => estadoCarpeta(AndroidApp.createFolder());
+  updateFolderUI();
 }
 </script>
 </body>

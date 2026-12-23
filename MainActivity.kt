@@ -77,22 +77,47 @@ class MainActivity : ComponentActivity() {
                 ) { if (it != "true") finish() }
             }
         })
+        crearCarpeta()
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
     private fun aviso(texto: String) = Toast.makeText(this, texto, Toast.LENGTH_LONG).show()
 
+    private val carpeta = Environment.DIRECTORY_DOWNLOADS + "/Documentos Mi Aula"
+
+    private fun escribir(nombre: String, tipo: String, contenido: ByteArray) {
+        val datos = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, nombre)
+            put(MediaStore.MediaColumns.MIME_TYPE, tipo)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, carpeta)
+        }
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, datos)!!
+        contentResolver.openOutputStream(uri)!!.use { it.write(contenido) }
+    }
+
+    // Android crea la carpeta al guardar el primer archivo dentro de ella
+    private fun crearCarpeta(): Boolean = runCatching {
+        val nombre = "LEEME - Mi Aula.txt"
+        val existe = contentResolver.query(
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.MediaColumns._ID),
+            MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+            arrayOf(nombre, "$carpeta/"),
+            null
+        )?.use { it.count > 0 } ?: false
+        if (!existe) {
+            escribir(nombre, "text/plain", "Aqui se guardan los PDF y respaldos de Mi Aula NEM.".toByteArray())
+        }
+    }.isSuccess
+
     inner class Puente {
+        @JavascriptInterface
+        fun createFolder(): Boolean = crearCarpeta()
+
         @JavascriptInterface
         fun saveFile(nombre: String, tipo: String, base64: String) {
             val ok = runCatching {
-                val datos = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, nombre)
-                    put(MediaStore.MediaColumns.MIME_TYPE, tipo)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Documentos Mi Aula")
-                }
-                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, datos)!!
-                contentResolver.openOutputStream(uri)!!.use { it.write(Base64.decode(base64, Base64.DEFAULT)) }
+                escribir(nombre, tipo, Base64.decode(base64, Base64.DEFAULT))
             }.isSuccess
             runOnUiThread { aviso(if (ok) "Guardado en Descargas/Documentos Mi Aula" else "No se pudo guardar") }
         }
