@@ -1,0 +1,40 @@
+name: Compilar APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar proyecto Android
+        run: |
+          set -euo pipefail
+          if [ -f MiAulaNEM-plano.zip ]; then unzip -o MiAulaNEM-plano.zip; fi
+          M=build-apk/app/src/main
+          mkdir -p $M/assets $M/java/mx/miaulanem/app $M/res/values $M/res/drawable $M/res/mipmap-anydpi-v26
+          cp settings.gradle.kts gradle.properties build-apk/
+          cp root.build.gradle.kts build-apk/build.gradle.kts
+          cp app.build.gradle.kts build-apk/app/build.gradle.kts
+          cp miaula.p12 build-apk/app/
+          cp AndroidManifest.xml $M/
+          cp MainActivity.kt $M/java/mx/miaulanem/app/
+          cp index.html html2pdf.bundle.min.js $M/assets/
+          cp values.xml $M/res/values/
+          cp fondo.xml frente.xml $M/res/drawable/
+          cp ic_launcher.xml $M/res/mipmap-anydpi-v26/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
+      - name: Compilar
+        run: gradle -p build-apk assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiAulaNEM-APK
+          path: build-apk/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
